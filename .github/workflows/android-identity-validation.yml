@@ -16,6 +16,10 @@ jobs:
     name: Rebuild native libraries and test Android identity storage
     runs-on: ubuntu-24.04
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
