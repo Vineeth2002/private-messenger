@@ -232,11 +232,24 @@ internal enum class LensLanguage(
     val localeTag: String,
 ) {
     OFF("off", "Original", "Original", "en-IN"),
-    TELUGU("te", "Telugu", "తెలుగు", "te-IN"),
-    GUJARATI("gu", "Gujarati", "ગુજરાતી", "gu-IN"),
-    HINDI("hi", "Hindi", "हिन्दी", "hi-IN"),
-    TAMIL("ta", "Tamil", "தமிழ்", "ta-IN"),
+    TELUGU("te", "Telugu", "\u0C24\u0C46\u0C32\u0C41\u0C17\u0C41", "te-IN"),
+    HINDI("hi", "Hindi", "\u0939\u093F\u0928\u094D\u0926\u0940", "hi-IN"),
+    TAMIL("ta", "Tamil", "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD", "ta-IN"),
+    GUJARATI("gu", "Gujarati", "\u0A97\u0AC1\u0A9C\u0AB0\u0ABE\u0AA4\u0AC0", "gu-IN"),
+    KANNADA("kn", "Kannada", "\u0C95\u0CA8\u0CCD\u0CA8\u0CA1", "kn-IN"),
+    MARATHI("mr", "Marathi", "\u092E\u0930\u093E\u0920\u0940", "mr-IN"),
+    MALAYALAM("ml", "Malayalam", "\u0D2E\u0D32\u0D2F\u0D3E\u0D33\u0D02", "ml-IN"),
+    BENGALI("bn", "Bengali", "\u09AC\u09BE\u0982\u09B2\u09BE", "bn-IN"),
+    PUNJABI("pa", "Punjabi", "\u0A2A\u0A70\u0A1C\u0A3E\u0A2C\u0A40", "pa-IN"),
+    ASSAMESE("as", "Assamese", "\u0985\u09B8\u09AE\u09C0\u09AF\u09BC\u09BE", "as-IN"),
+    ODIA("or", "Odia", "\u0B13\u0B21\u0B3C\u0B3F\u0B06", "or-IN"),
+    URDU("ur", "Urdu", "\u0627\u0631\u062F\u0648", "ur-IN"),
     ENGLISH("en", "English", "English", "en-IN"),
+    SPANISH("es", "Spanish", "Espa\u00F1ol", "es-ES"),
+    DUTCH("nl", "Dutch", "Nederlands", "nl-NL"),
+    FRENCH("fr", "French", "Fran\u00E7ais", "fr-FR"),
+    GERMAN("de", "German", "Deutsch", "de-DE"),
+    ARABIC("ar", "Arabic", "\u0627\u0644\u0639\u0631\u0628\u064A\u0629", "ar-SA"),
 }
 
 internal data class LensRenderState(
@@ -800,17 +813,10 @@ internal fun persistLinkedDevices(prefs: android.content.SharedPreferences, item
  * Post-decryption translation helper. Runs strictly after local decryption so stored
  * ciphertext and session keys are never exposed, while preserving the original message.
  */
-internal fun performPostDecryptionTranslation(text: String, targetLangCode: String): String {
-    val clean = text.trim()
-    val normalizedLang = targetLangCode.lowercase(Locale.ROOT)
-    if (normalizedLang == "off" || clean.isBlank()) {
-        return text
-    }
-
-    // 1. Real bidirectional HTTPS translation (supports any language <-> Telugu, Hindi, Tamil, Gujarati, English)
-    val online = runCatching {
-        val encoded = java.net.URLEncoder.encode(clean, "UTF-8")
-        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$normalizedLang&dt=t&q=$encoded"
+private fun callGoogleTranslateRaw(text: String, sourceLang: String, targetLang: String): String? {
+    return runCatching {
+        val encoded = java.net.URLEncoder.encode(text, "UTF-8")
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$sourceLang&tl=$targetLang&dt=t&q=$encoded"
         val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
@@ -834,18 +840,83 @@ internal fun performPostDecryptionTranslation(text: String, targetLangCode: Stri
             conn.disconnect()
         }
     }.getOrNull()
-    if (!online.isNullOrBlank()) return online
+}
 
-    // 2. Offline fallback for common greetings
-    val lower = clean.lowercase(Locale.ROOT).trimEnd('!', '.', '?')
-    val fallback = when (normalizedLang) {
-        "te" -> mapOf("hi" to "నమస్తే", "hello" to "నమస్తే", "thank you" to "ధన్యవాదాలు", "ok" to "సరే")[lower]
-        "hi" -> mapOf("hi" to "नमस्ते", "hello" to "नमस्ते", "thank you" to "धन्यवाद", "ok" to "ठीक है")[lower]
-        "ta" -> mapOf("hi" to "வணக்கம்", "hello" to "வணக்கம்", "thank you" to "நன்றி", "ok" to "சரி")[lower]
-        "gu" -> mapOf("hi" to "નમસ્તે", "hello" to "નમસ્તે", "thank you" to "આભાર", "ok" to "બરાબર")[lower]
-        else -> null
+private fun transliterateRomanizedIndic(text: String, indicCode: String): String? {
+    return runCatching {
+        val encoded = java.net.URLEncoder.encode(text, "UTF-8")
+        val itc = "$indicCode-t-i0-und"
+        val url = "https://inputtools.google.com/request?text=$encoded&itc=$itc&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8"
+        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6_000
+            readTimeout = 6_000
+            setRequestProperty("User-Agent", "Mozilla/5.0")
+        }
+        try {
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = org.json.JSONArray(body)
+                if (root.optString(0) == "SUCCESS") {
+                    val groups = root.optJSONArray(1) ?: return null
+                    val sb = StringBuilder()
+                    for (i in 0 until groups.length()) {
+                        val item = groups.optJSONArray(i) ?: continue
+                        val candidates = item.optJSONArray(1)
+                        val best = candidates?.optString(0)?.takeIf { it.isNotBlank() } ?: item.optString(0)
+                        if (sb.isNotEmpty()) sb.append(' ')
+                        sb.append(best)
+                    }
+                    sb.toString().trim().ifBlank { null }
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+}
+
+internal fun performPostDecryptionTranslation(text: String, targetLangCode: String): String {
+    val clean = text.trim()
+    val target = targetLangCode.lowercase(Locale.ROOT)
+    if (target == "off" || clean.isBlank()) return text
+
+    // Step 1: Direct Any-to-Any translation (handles Telugu->Gujarati, Hindi->Tamil, Marathi->Kannada, Assamese->Spanish, Spanish->Dutch, etc.)
+    val direct = callGoogleTranslateRaw(clean, sourceLang = "auto", targetLang = target)
+
+    // Check if input is mostly Latin/English letters (could be Tenglish/Hinglish/Tanglish like "ela unnavu" or "kaise ho")
+    val isMostlyLatin = clean.count { it in 'a'..'z' || it in 'A'..'Z' } > (clean.length / 2)
+    val directUnchanged = direct == null || direct.equals(clean, ignoreCase = true)
+
+    if (!directUnchanged && direct != null) {
+        return direct
     }
-    return fallback ?: text
+
+    // Step 2: If input is Latin letters and sl=auto left it unchanged, detect Romanized Indian language
+    // (Tenglish, Hinglish, Tanglish, Kanglish, Marathi-Latin, Gujarati-Latin) and transliterate -> translate!
+    if (isMostlyLatin) {
+        val romanizedCandidates = listOf("te", "hi", "ta", "kn", "mr", "gu", "ml", "bn")
+        for (srcCode in romanizedCandidates) {
+            val nativeScript = transliterateRomanizedIndic(clean, srcCode) ?: continue
+            if (nativeScript.equals(clean, ignoreCase = true)) continue
+            if (srcCode == target) {
+                return nativeScript
+            }
+            val translatedFromIndic = callGoogleTranslateRaw(nativeScript, sourceLang = srcCode, targetLang = target)
+            if (!translatedFromIndic.isNullOrBlank() &&
+                !translatedFromIndic.equals(clean, ignoreCase = true) &&
+                !translatedFromIndic.equals(nativeScript, ignoreCase = true)
+            ) {
+                return translatedFromIndic
+            }
+        }
+    }
+
+    return direct ?: text
 }
 
 internal fun performPostDecryptionTranslationWithEndpoint(
