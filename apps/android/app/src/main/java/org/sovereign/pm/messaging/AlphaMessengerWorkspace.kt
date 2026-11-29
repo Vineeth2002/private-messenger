@@ -1232,7 +1232,7 @@ internal fun AlphaMessengerWorkspace(
             }
         },
             onShareInvite = {
-                val shareBody = "Let's chat privately in Telugu, Gujarati, Hindi, Tamil or English:\nhttps://sovereignpm.in/connect?invite=${URLEncoder.encode(myPairingCode.ifBlank { activeSim.boundPhoneNumber }, "UTF-8")}"
+                val shareBody = "Let's chat privately in Telugu, Gujarati, Hindi, Tamil or English:\nhttps://sovereignpm.in/connect?invite=${URLEncoder.encode(myPairingCode.ifBlank { activeSim.boundPhoneNumber }, "UTF-8")}\n\nInvite code: ${myPairingCode.ifBlank { "(open Server & Gateway to register device first)" }}"
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareBody)
