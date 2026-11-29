@@ -133,7 +133,7 @@ internal fun NewChatFullScreen(
 
     val filtered = remember(phonebookContacts, search) {
         val q = search.trim()
-        if (q.isEmpty()) phonebookContacts.take(50)
+        if (q.isEmpty()) phonebookContacts
         else phonebookContacts.filter {
             it.displayName.contains(q, ignoreCase = true) || it.phoneOrEmail.contains(q, ignoreCase = true)
         }.take(50)

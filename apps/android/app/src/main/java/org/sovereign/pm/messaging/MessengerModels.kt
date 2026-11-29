@@ -1026,7 +1026,7 @@ internal fun discoverMatchingContacts(
             }
             try {
                 val hashesArr = JSONArray()
-                contacts.take(150).forEach { hashesArr.put(it.discoveryHashHex) }
+                contacts.take(1000).forEach { hashesArr.put(it.discoveryHashHex) }
                 val payload = org.json.JSONObject().apply {
                     put("selfHash", selfHash)
                     put("hashes", hashesArr)

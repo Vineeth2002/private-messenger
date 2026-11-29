@@ -333,6 +333,9 @@ internal fun AlphaMessengerWorkspace(
             tts.language = locale
         } else {
             tts.language = Locale.forLanguageTag("en-IN")
+            if (lang != LensLanguage.OFF && lang != LensLanguage.ENGLISH) {
+                statusMessage = "Install ${lang.label} voice in Android Settings -> Text-to-speech for native voice."
+            }
         }
         speakingMessageId = messageId
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, messageId)
