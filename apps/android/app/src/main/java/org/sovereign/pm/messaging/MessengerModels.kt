@@ -288,7 +288,7 @@ internal object SovereignSlatePalette {
     val PrimaryIndigoSoft: Color
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primaryContainer
     val OutgoingBubble: Color
-        @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
+        @Composable @ReadOnlyComposable get() = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF005C4B) else MaterialTheme.colorScheme.primary
     val IncomingBubble: Color
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerLow
     val ChatStreamCanvas: Color

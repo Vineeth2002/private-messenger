@@ -204,7 +204,7 @@ internal fun RichConversationScreen(
     Scaffold(
         containerColor = SovereignSlatePalette.ChatStreamCanvas,
         topBar = {
-            Surface(color = SovereignSlatePalette.TopBarSurface, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = SovereignSlatePalette.TopBarSurface, modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier

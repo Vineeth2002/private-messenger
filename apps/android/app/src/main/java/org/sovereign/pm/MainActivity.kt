@@ -1,5 +1,7 @@
 package org.sovereign.pm
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.activity.compose.BackHandler
 
 import android.os.Bundle
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Server & Gateway", style = MaterialTheme.typography.headlineMedium)
+                                    Text("Server & Gateway", modifier = Modifier.statusBarsPadding(), style = MaterialTheme.typography.headlineMedium)
                                     Text(
                                         "Device, identity and network setup",
                                         style = MaterialTheme.typography.bodySmall,
