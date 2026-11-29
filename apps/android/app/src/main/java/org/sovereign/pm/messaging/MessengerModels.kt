@@ -890,7 +890,12 @@ internal fun performPostDecryptionTranslation(text: String, targetLangCode: Stri
 
     // Check if input is mostly Latin/English letters (could be Tenglish/Hinglish/Tanglish like "ela unnavu" or "kaise ho")
     val isMostlyLatin = clean.count { it in 'a'..'z' || it in 'A'..'Z' } > (clean.length / 2)
-    val directUnchanged = direct == null || direct.equals(clean, ignoreCase = true)
+    // Detect when input is Romanized Indic (Tenglish/Hinglish/Tanglish) so we translate MEANING, not just phonetic letters
+    val lowerWords = clean.lowercase(Locale.ROOT).split(Regex("\\s+")).toSet()
+    val looksTenglish = lowerWords.any { it in setOf("ela", "unnav", "unnavu", "nenu", "bagunna", "bagunnanu", "nuv", "nuvvu", "mari", "ekkadiki", "cheppu", "enti", "avunu", "ledu", "manchidi") }
+    val looksHinglish = lowerWords.any { it in setOf("kaise", "kaisa", "kaisi", "kya", "haal", "hai", "hain", "hoon", "hu", "aap", "tum", "main", "mein", "theek", "thik", "acha", "achha", "bahut", "bahoot", "kahan") }
+    val looksTanglish = lowerWords.any { it in setOf("eppadi", "irukka", "irukkinga", "nalla", "irukken", "neenga", "enna", "sollu", "aama", "illai") }
+    val directUnchanged = direct == null || direct.equals(clean, ignoreCase = true) || looksTenglish || looksHinglish || looksTanglish
 
     if (!directUnchanged && direct != null) {
         return direct
@@ -899,7 +904,12 @@ internal fun performPostDecryptionTranslation(text: String, targetLangCode: Stri
     // Step 2: If input is Latin letters and sl=auto left it unchanged, detect Romanized Indian language
     // (Tenglish, Hinglish, Tanglish, Kanglish, Marathi-Latin, Gujarati-Latin) and transliterate -> translate!
     if (isMostlyLatin) {
-        val romanizedCandidates = listOf("te", "hi", "ta", "kn", "mr", "gu", "ml", "bn")
+        val romanizedCandidates = when {
+            looksTenglish -> listOf("te")
+            looksHinglish -> listOf("hi")
+            looksTanglish -> listOf("ta")
+            else -> listOf("te", "hi", "ta", "kn", "mr", "gu", "ml", "bn")
+        }
         for (srcCode in romanizedCandidates) {
             val nativeScript = transliterateRomanizedIndic(clean, srcCode) ?: continue
             if (nativeScript.equals(clean, ignoreCase = true)) continue
