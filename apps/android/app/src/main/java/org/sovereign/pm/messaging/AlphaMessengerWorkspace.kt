@@ -1214,7 +1214,13 @@ internal fun AlphaMessengerWorkspace(
             val contactHash = computeDiscoveryHash(phone)
             val matchedPeer = discoveredMatches[contactHash]
             if (matchedPeer != null) {
-                openOrCreateRichThread(name, phone, ThreadKind.DIRECT)
+                val peerCode = matchedPeer.pairingCode
+                if (!peerCode.isNullOrBlank()) {
+                    localNickname = name
+                    validateAndConnectCode(peerCode, autoStartChat = true)
+                } else {
+                    openOrCreateRichThread(name, phone, ThreadKind.DIRECT)
+                }
             } else {
                 statusMessage = "$name is not registered on Sovereign PM yet. Send them an invite first."
                 val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {

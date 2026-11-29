@@ -7,7 +7,13 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import org.sovereign.pm.crypto.UniFfiCryptoBridge
+import org.sovereign.pm.messaging.AlphaPeerPinStore
+import org.sovereign.pm.messaging.AlphaPinnedInboundPeerTrustVerifier
 import org.sovereign.pm.messaging.LocalMessagingDatabase
+import org.sovereign.pm.messaging.createAlphaMessagingRuntime
+import org.sovereign.pm.security.AndroidKeystorePlatformKek
+import org.sovereign.pm.security.IdentityStore
 
 class BackgroundSyncWorker(
     appContext: Context,
@@ -15,15 +21,45 @@ class BackgroundSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val gatewayOrigin = applicationContext
+            .getSharedPreferences("pm-ui-settings-v1", Context.MODE_PRIVATE)
+            .getString("gateway_origin", "https://pm-gateway-dev.onrender.com")
+            .orEmpty()
+            .ifBlank { "https://pm-gateway-dev.onrender.com" }
+
+        val bridge = UniFfiCryptoBridge()
+        val identityStore = IdentityStore(
+            applicationContext,
+            bridge,
+            AndroidKeystorePlatformKek(applicationContext),
+        )
+        val identity = runCatching { identityStore.loadOrCreate().identity }.getOrNull()
+            ?: return Result.success()
+
         val db = LocalMessagingDatabase(applicationContext)
         return try {
-            // Wire your initialized DeviceMessageHttpClient + PersistentMessagingEngine here:
-            // 1. engine.reconcileAmbiguousOutbox(client)
-            // 2. val newlyReceived = engine.processIncomingMessages(client, peerTrust)
-            // 3. if (newlyReceived > 0) showPrivacyPreservingNotification(newlyReceived)
-            val newlyReceived = 0
-            if (newlyReceived > 0) {
-                showPrivacyPreservingNotification(newlyReceived)
+            val pins = AlphaPeerPinStore(applicationContext, bridge)
+            val runtime = createAlphaMessagingRuntime(
+                context = applicationContext,
+                identityStore = identityStore,
+                crypto = bridge,
+                identity = identity,
+                gatewayOrigin = gatewayOrigin,
+                database = db,
+                pins = pins,
+            )
+            try {
+                runtime.engine.reconcileDeliveryUnknownOutbox(runtime.client)
+                val batch = runtime.engine.processIncomingMessages(
+                    runtime.client,
+                    AlphaPinnedInboundPeerTrustVerifier(pins),
+                    50,
+                )
+                if (batch.inserted > 0) {
+                    showPrivacyPreservingNotification(batch.inserted)
+                }
+            } finally {
+                runtime.client.close()
             }
             Result.success()
         } catch (e: Exception) {
