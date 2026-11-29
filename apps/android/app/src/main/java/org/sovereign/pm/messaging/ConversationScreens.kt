@@ -159,6 +159,12 @@ internal fun RichConversationScreen(
         }
     }
 
+    LaunchedEffect(thread.messages.size, activeLanguage) {
+        if (activeLanguage != LensLanguage.OFF && thread.messages.isNotEmpty()) {
+            onSelectLanguage(activeLanguage)
+        }
+    }
+
     Scaffold(
         containerColor = SovereignSlatePalette.ChatStreamCanvas,
         topBar = {
