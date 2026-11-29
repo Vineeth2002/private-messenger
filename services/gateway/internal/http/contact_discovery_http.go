@@ -108,7 +108,13 @@ func (s *PostgresContactDiscoveryStore) UpsertEntry(ctx context.Context, hash, a
 	if s == nil || s.db == nil {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `
+	execer, ok := s.db.(interface {
+		ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	})
+	if !ok {
+		return nil
+	}
+	_, err := execer.ExecContext(ctx, `
 INSERT INTO contact_discovery_entries (
 	discovery_hash_hex,
 	account_id,
