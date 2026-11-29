@@ -1015,42 +1015,44 @@ internal fun discoverMatchingContacts(
 
     // 2. Query HTTPS gateway `/v1/contacts/discover` when configured
     if (isLocalOrHttpsGatewayOrigin(gatewayOrigin) && contacts.isNotEmpty()) {
-        runCatching {
-            val endpoint = "${gatewayOrigin.trimEnd('/')}/v1/contacts/discover"
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4500
-                readTimeout = 4500
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            }
-            try {
-                val hashesArr = JSONArray()
-                contacts.take(1000).forEach { hashesArr.put(it.discoveryHashHex) }
-                val payload = org.json.JSONObject().apply {
-                    put("selfHash", selfHash)
-                    put("hashes", hashesArr)
-                }.toString()
-                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode in 200..299) {
-                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val root = org.json.JSONObject(body)
-                    val arr = root.optJSONArray("matches") ?: JSONArray()
-                    for (i in 0 until arr.length()) {
-                        val m = arr.optJSONObject(i) ?: continue
-                        val h = m.optString("hash")
-                        if (h.isNotBlank() && h != selfHash) {
-                            matches[h] = DiscoveredPeerMatch(
-                                discoveryHashHex = h,
-                                displayName = m.optString("displayName", "Registered Contact"),
-                                pairingCode = m.optString("pairingCode").takeIf { it.isNotBlank() },
-                                isLocalEmulatorAccount = false,
-                            )
+        for (chunk in contacts.chunked(500)) {
+            runCatching {
+                val url = java.net.URL("${gatewayOrigin.trimEnd('/')}/v1/contacts/discover")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12_000
+                    readTimeout = 12_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                try {
+                    val hashesArr = org.json.JSONArray()
+                    chunk.forEach { hashesArr.put(it.discoveryHashHex) }
+                    val payload = org.json.JSONObject()
+                        .put("selfHash", selfHash)
+                        .put("hashes", hashesArr)
+                        .toString()
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode in 200..299) {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val root = org.json.JSONObject(body)
+                        val arr = root.optJSONArray("matches") ?: org.json.JSONArray()
+                        for (i in 0 until arr.length()) {
+                            val item = arr.optJSONObject(i) ?: continue
+                            val h = item.optString("hash")
+                            if (h.isNotBlank() && h != selfHash) {
+                                matches[h] = DiscoveredPeerMatch(
+                                    discoveryHashHex = h,
+                                    displayName = item.optString("displayName", "Sovereign User"),
+                                    pairingCode = item.optString("pairingCode").ifBlank { null },
+                                    isLocalEmulatorAccount = false,
+                                )
+                            }
                         }
                     }
+                } finally {
+                    conn.disconnect()
                 }
-            } finally {
-                conn.disconnect()
             }
         }
     }

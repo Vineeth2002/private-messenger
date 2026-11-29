@@ -46,6 +46,7 @@ internal fun EmailAuthOnboardingScreen(
 ) {
     var isSignUp by remember { mutableStateOf(true) }
     var displayName by remember { mutableStateOf("") }
+    var mobileInput by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -56,6 +57,7 @@ internal fun EmailAuthOnboardingScreen(
     fun saveAccountAndEnter(cleanEmail: String, cleanName: String) {
         simPrefs.edit()
             .putString("registered_phone", cleanEmail)
+            .putString("user_mobile_number", mobileInput.filter { it.isDigit() }.takeLast(10))
             .putString("user_display_name", cleanName.ifBlank { cleanEmail.substringBefore("@") })
             .putInt("bound_sim_sub_id", -1)
             .putString("bound_sim_carrier", "Email Account")
@@ -94,6 +96,16 @@ internal fun EmailAuthOnboardingScreen(
                 onValueChange = { displayName = it },
                 label = { Text("Your Name") },
                 singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = mobileInput,
+                onValueChange = { mobileInput = it.filter { ch -> ch.isDigit() }.take(10) },
+                label = { Text("Mobile Number (optional, for contact sync)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
             )
