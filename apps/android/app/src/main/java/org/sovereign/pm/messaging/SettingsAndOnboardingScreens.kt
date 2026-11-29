@@ -389,7 +389,7 @@ internal fun SettingsProfileScreen(
                     }
                 }
             }
-            Text("Phone: $phone", fontSize = 14.sp, color = SovereignSlatePalette.TextSecondary)
+            Text(if (phone.contains("@")) "Account: $phone" else "Phone: $phone", fontSize = 14.sp, color = SovereignSlatePalette.TextSecondary)
             Button(
                 onClick = { onSaveProfile(editName, editAbout) },
                 shape = RoundedCornerShape(14.dp),

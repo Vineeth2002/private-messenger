@@ -705,6 +705,9 @@ internal fun AlphaMessengerWorkspace(
     BackHandler(enabled = currentScreen != AppScreen.HOME) {
         currentScreen = when (currentScreen) {
             AppScreen.CHAT_INFO -> AppScreen.CONVERSATION
+            AppScreen.NEW_GROUP_SELECT,
+            AppScreen.NEW_BROADCAST_SELECT,
+            AppScreen.NEW_COMMUNITY_INTRO -> AppScreen.NEW_CHAT
             AppScreen.NEW_GROUP_DETAILS -> AppScreen.NEW_GROUP_SELECT
             AppScreen.NEW_COMMUNITY_DETAILS -> AppScreen.NEW_COMMUNITY_INTRO
             AppScreen.SETTINGS_ACCOUNT_SECURITY,
@@ -928,6 +931,12 @@ internal fun AlphaMessengerWorkspace(
             onRequestPhonePermission = { phonePermLauncher.launch(Manifest.permission.READ_PHONE_STATE) },
             onReverifySim = { simRefreshTick += 1 },
             onRebindNewNumber = {
+                runCatching {
+                    if (com.google.firebase.FirebaseApp.getApps(appContext).isNotEmpty()) {
+                        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.delete()
+                        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+                    }
+                }
                 simPrefs.edit().clear().apply()
                 simRefreshTick += 1
             },
