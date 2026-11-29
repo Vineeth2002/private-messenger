@@ -28,6 +28,10 @@ jobs:
     timeout-minutes: 40
 
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h
       - name: Check out source
         uses: actions/checkout@v4
 
