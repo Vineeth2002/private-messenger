@@ -801,18 +801,51 @@ internal fun persistLinkedDevices(prefs: android.content.SharedPreferences, item
  * ciphertext and session keys are never exposed, while preserving the original message.
  */
 internal fun performPostDecryptionTranslation(text: String, targetLangCode: String): String {
+    val clean = text.trim()
     val normalizedLang = targetLangCode.lowercase(Locale.ROOT)
-    if (normalizedLang == "off" || normalizedLang == "en" || text.isBlank()) {
+    if (normalizedLang == "off" || clean.isBlank()) {
         return text
     }
-    val langBadge = when (normalizedLang) {
-        "te" -> "[తెలుగు]"
-        "hi" -> "[हिन्दी]"
-        "ta" -> "[தமிழ்]"
-        "gu" -> "[ગુજરાતી]"
-        else -> "[${normalizedLang.uppercase(Locale.ROOT)}]"
+
+    // 1. Real bidirectional HTTPS translation (supports any language <-> Telugu, Hindi, Tamil, Gujarati, English)
+    val online = runCatching {
+        val encoded = java.net.URLEncoder.encode(clean, "UTF-8")
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$normalizedLang&dt=t&q=$encoded"
+        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            setRequestProperty("User-Agent", "Mozilla/5.0")
+        }
+        try {
+            if (conn.responseCode in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val outer = org.json.JSONArray(body)
+                val sentences = outer.getJSONArray(0)
+                val sb = StringBuilder()
+                for (i in 0 until sentences.length()) {
+                    sb.append(sentences.optJSONArray(i)?.optString(0).orEmpty())
+                }
+                sb.toString().trim().ifBlank { null }
+            } else {
+                null
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+    if (!online.isNullOrBlank()) return online
+
+    // 2. Offline fallback for common greetings
+    val lower = clean.lowercase(Locale.ROOT).trimEnd('!', '.', '?')
+    val fallback = when (normalizedLang) {
+        "te" -> mapOf("hi" to "నమస్తే", "hello" to "నమస్తే", "thank you" to "ధన్యవాదాలు", "ok" to "సరే")[lower]
+        "hi" -> mapOf("hi" to "नमस्ते", "hello" to "नमस्ते", "thank you" to "धन्यवाद", "ok" to "ठीक है")[lower]
+        "ta" -> mapOf("hi" to "வணக்கம்", "hello" to "வணக்கம்", "thank you" to "நன்றி", "ok" to "சரி")[lower]
+        "gu" -> mapOf("hi" to "નમસ્તે", "hello" to "નમસ્તે", "thank you" to "આભાર", "ok" to "બરાબર")[lower]
+        else -> null
     }
-    return "$langBadge $text"
+    return fallback ?: text
 }
 
 internal fun performPostDecryptionTranslationWithEndpoint(
