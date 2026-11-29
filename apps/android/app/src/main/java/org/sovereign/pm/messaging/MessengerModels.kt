@@ -321,7 +321,7 @@ internal fun normalizeIndianPhone(raw: String): String {
     }
 }
 
-internal fun loadDevicePhoneAndEmailContacts(context: Context, limit: Int = 150): List<PhonebookContact> {
+internal fun loadDevicePhoneAndEmailContacts(context: Context, limit: Int = 50_000): List<PhonebookContact> {
     val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.READ_CONTACTS,
