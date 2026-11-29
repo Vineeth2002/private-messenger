@@ -92,8 +92,67 @@ func WithContactDiscovery(next http.Handler) http.Handler {
 }
 
 // WithContactDiscoveryStore adds POST /v1/contacts/discover backed by an optional PostgreSQL store.
+
+type contactRegisterRequest struct {
+	Hash        string `json:"hash"`
+	AccountID   string `json:"accountId"`
+	DisplayName string `json:"displayName"`
+	PairingCode string `json:"pairingCode"`
+}
+
+type contactDiscoveryUpserter interface {
+	UpsertEntry(ctx context.Context, hash, accountID, displayName, pairingCode string) error
+}
+
+func (s *PostgresContactDiscoveryStore) UpsertEntry(ctx context.Context, hash, accountID, displayName, pairingCode string) error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO contact_discovery_entries (
+	discovery_hash_hex,
+	account_id,
+	display_name,
+	pairing_code,
+	updated_at
+) VALUES ($1, $2::uuid, $3, $4, NOW())
+ON CONFLICT (discovery_hash_hex) DO UPDATE SET
+	account_id = EXCLUDED.account_id,
+	display_name = EXCLUDED.display_name,
+	pairing_code = EXCLUDED.pairing_code,
+	updated_at = NOW()
+`, strings.ToLower(strings.TrimSpace(hash)), strings.TrimSpace(accountID), strings.TrimSpace(displayName), strings.TrimSpace(pairingCode))
+	return err
+}
+
 func WithContactDiscoveryStore(next http.Handler, store ContactDiscoveryStore) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/contacts/register" {
+			if r.Method != http.MethodPost {
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			var req contactRegisterRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+				http.Error(w, "invalid json", http.StatusBadRequest)
+				return
+			}
+			h := strings.ToLower(strings.TrimSpace(req.Hash))
+			if len(h) != 64 || strings.TrimSpace(req.AccountID) == "" {
+				http.Error(w, "invalid hash or accountId", http.StatusBadRequest)
+				return
+			}
+			if upserter, ok := store.(contactDiscoveryUpserter); ok && store != nil {
+				if err := upserter.UpsertEntry(r.Context(), h, req.AccountID, req.DisplayName, req.PairingCode); err != nil {
+					http.Error(w, "failed to register contact", http.StatusInternalServerError)
+					return
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{"registered": true})
+			return
+		}
 		if r.URL.Path != "/v1/contacts/discover" {
 			next.ServeHTTP(w, r)
 			return

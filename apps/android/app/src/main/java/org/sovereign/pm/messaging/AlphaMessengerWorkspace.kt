@@ -1199,11 +1199,9 @@ internal fun AlphaMessengerWorkspace(
                 currentScreen = AppScreen.NEW_BROADCAST_SELECT
             },
             onStartDirectChat = { name, phone ->
-            val digits = phone.filter { it.isDigit() }.takeLast(10)
-            val isRegistered = discoveredMatches.keys.any { k ->
-                k.filter { ch -> ch.isDigit() }.takeLast(10) == digits && digits.isNotEmpty()
-            }
-            if (isRegistered) {
+            val contactHash = computeDiscoveryHash(phone)
+            val matchedPeer = discoveredMatches[contactHash]
+            if (matchedPeer != null) {
                 openOrCreateRichThread(name, phone, ThreadKind.DIRECT)
             } else {
                 statusMessage = "$name is not registered on Sovereign PM yet. Send them an invite first."

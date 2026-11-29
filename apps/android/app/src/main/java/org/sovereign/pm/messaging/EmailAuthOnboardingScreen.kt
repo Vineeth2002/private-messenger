@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.FirebaseApp
@@ -47,6 +48,8 @@ internal fun EmailAuthOnboardingScreen(
     var displayName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var infoText by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
@@ -113,11 +116,51 @@ internal fun EmailAuthOnboardingScreen(
             onValueChange = { password = it },
             label = { Text("Password (min 6 characters)") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "Hide" else "Show", fontSize = 12.sp)
+                }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
         )
+
+        
+        if (!isSignUp) {
+            TextButton(
+                onClick = {
+                    val cleanEmail = email.trim()
+                    if (!cleanEmail.contains("@")) {
+                        errorText = "Enter your email first to reset password."
+                        return@TextButton
+                    }
+                    if (FirebaseApp.getApps(context).isNotEmpty()) {
+                        FirebaseAuth.getInstance().sendPasswordResetEmail(cleanEmail)
+                            .addOnSuccessListener {
+                                errorText = null
+                                infoText = "Password reset link sent to $cleanEmail."
+                            }
+                            .addOnFailureListener { e ->
+                                errorText = e.localizedMessage ?: "Could not send reset email."
+                            }
+                    }
+                },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text("Forgot password?", fontSize = 13.sp)
+            }
+        }
+
+        if (!infoText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = infoText!!,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 13.sp,
+            )
+        }
 
         if (!errorText.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(12.dp))

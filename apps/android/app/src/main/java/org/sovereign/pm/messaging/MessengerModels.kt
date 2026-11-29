@@ -943,6 +943,45 @@ internal fun publishLocalDirectoryEntry(
     prefs.edit().putString("entries_json", nextArr.toString()).apply()
 }
 
+
+internal fun computeDiscoveryHash(identifier: String): String {
+    val clean = identifier.trim()
+    val normalized = if (clean.contains("@")) clean.lowercase() else normalizeIndianPhone(clean)
+    return sha256DiscoveryHash(normalized)
+}
+
+internal fun registerContactOnGateway(
+    gatewayOrigin: String,
+    identifier: String,
+    accountId: String,
+    displayName: String,
+    pairingCode: String,
+): Boolean {
+    val origin = gatewayOrigin.trim().trimEnd('/')
+    if (origin.isBlank() || identifier.isBlank() || accountId.isBlank()) return false
+    val hash = computeDiscoveryHash(identifier)
+    if (hash.length != 64) return false
+    return runCatching {
+        val conn = (java.net.URL("$origin/v1/contacts/register").openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+        val payload = org.json.JSONObject()
+            .put("hash", hash)
+            .put("accountId", accountId)
+            .put("displayName", displayName)
+            .put("pairingCode", pairingCode)
+            .toString()
+        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        conn.disconnect()
+        code in 200..299
+    }.getOrDefault(false)
+}
+
 internal fun discoverMatchingContacts(
     context: Context,
     gatewayOrigin: String,

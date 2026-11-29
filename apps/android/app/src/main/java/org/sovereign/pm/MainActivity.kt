@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import org.sovereign.pm.messaging.AlphaMessengerWorkspace
 import org.sovereign.pm.messaging.DeviceDirectoryHttpClient
 import org.sovereign.pm.security.AndroidKeystorePlatformKek
 import org.sovereign.pm.security.IdentityStore
+import org.sovereign.pm.push.BackgroundSyncScheduler
 import org.sovereign.pm.ui.OpeningEntrySplash
 import org.sovereign.pm.ui.theme.SovereignTheme
 import java.util.concurrent.ExecutorService
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BackgroundSyncScheduler.ensureScheduled(applicationContext)
 
         disableDebugScreenMirroring()
 
@@ -96,7 +99,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    var showEntrySplash by remember { mutableStateOf(true) }
+                    var showEntrySplash by rememberSaveable { mutableStateOf(true) }
                     BackHandler(enabled = showGatewaySettings) { showGatewaySettings = false }
                     if (showEntrySplash) {
                         OpeningEntrySplash(onFinished = { showEntrySplash = false })

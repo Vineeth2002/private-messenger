@@ -213,7 +213,7 @@ internal fun RichConversationScreen(
                                 )
                             }
                         }
-                        if (!thread.id.startsWith("self_notes")) {
+                        if (false && !thread.id.startsWith("self_notes")) {
                             IconButton(onClick = onStartVideoCall) {
                                 Text("📹", fontSize = 17.sp)
                             }
