@@ -131,8 +131,44 @@ internal fun RichConversationScreen(
     onStartVoiceCall: () -> Unit,
     onStartVideoCall: () -> Unit,
     onSend: () -> Unit,
+    onEditMessage: (String, String) -> Unit = { _, _ -> },
+    onDeleteMessage: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
+    var editingMessageId by remember { mutableStateOf<String?>(null) }
+    var editingDraft by remember { mutableStateOf("") }
+
+    if (editingMessageId != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editingMessageId = null },
+            title = { Text("Edit message") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = editingDraft,
+                    onValueChange = { editingDraft = it },
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        val id = editingMessageId
+                        val clean = editingDraft.trim()
+                        if (id != null && clean.isNotEmpty()) {
+                            onEditMessage(id, clean)
+                        }
+                        editingMessageId = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editingMessageId = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val docPickerLauncher = rememberLauncherForActivityResult(
